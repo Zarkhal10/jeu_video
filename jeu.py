@@ -2,19 +2,32 @@ import pygame
 
 pygame.init()
 
-fenetre = pygame.display.set_mode((1280, 720))
+largeur_fenetre = 1080
+hauteur_fenetre = 720
+fenetre = pygame.display.set_mode((largeur_fenetre, hauteur_fenetre))
 pygame.display.set_caption("Jeu NSI")
 
 
-x=640
+x=540
 y=360
 largeur_personnage = 50
 longueur_personnage = 100
-vitesse = 10
+velocite = 10
+cout_sorts = 20
+
+# Programmation du saut
+saut = False
+gravite = 1
+hauteur_saut = 15
+# Attention il faut que la gravité soit un diviseur de hauteur_saut
+velocite_saut = hauteur_saut
 
 nb_fps_max = pygame.time.Clock()
 
 objets = []
+
+
+
 
 # Création des objets
 class Objet :
@@ -24,7 +37,7 @@ class Objet :
         self.largeur = largeur
         self.longueur = longueur
         self.image = image
-        self.vitesse = vitesse
+        self.vitesse = velocite
         objets.append(self)
 
     # Apparence des objets
@@ -36,17 +49,114 @@ class Objet :
         self.x += self.vitesse
         self.y += self.vitesse
 
-# Objets :
-objet_test = Objet(320,180,50,50, pygame.image.load("C:/Users/Christophe/PycharmProjects/jeu_video/images/ennemi_test.png"))
+
+
+
+
+
+
 
 # Creation des entités
 class Entite(Objet) :
-    def __init__(self, x, y, largeur, longueur, image, tileset,vitesse):
-        super().__init__(x,y,largeur,longueur,image,None)
+    def __init__(self, x, y, largeur, longueur, tileset,vitesse):
+        super().__init__(x,y,largeur,longueur,None)
         self.vitesse = vitesse
-        self.tileset = charger_tileset(tileset, 16, 16)
+        self.tileset = charger_tileset(tileset, 48, 48)
         #                             Nombre de pixels à changer selon la taille du perso.
-        #                Etre sûr que l'image fait bien le bon nombre de pixels (48 pour 3 tiles par exemple)
+        #                Etre sûr que l'image fait bien le bon nombre de pixels (48 pour 3 tiles de 16 pixels par exemple)
+    def draw(self):
+        image = pygame.transform.scale(self.tileset[0][0],(self.largeur,self.longueur))
+        #                        Emplacement de l'image à utiliser dans le tileset
+        fenetre.blit(image,(self.x,self.y))
+
+
+
+
+
+
+class Joueur(Entite) :
+    def __init__(self, x, y, largeur, longueur, tileset, vitesse):
+        super().__init__(x, y, largeur, longueur, tileset, vitesse)
+
+        self.tous_les_projectiles = pygame.sprite.Group()
+        self.mana = 100
+
+    def lancer_projectile_feu(self):
+        projectile_feu = ProjectileFeu(self.x + self.largeur, self.y + self.longueur//2,self)
+        self.tous_les_projectiles.add(projectile_feu)
+
+    def lancer_projectile_roche(self):
+        projectile_roche = ProjectileRoche(self.x + self.largeur, self.y + self.longueur//2,self)
+        self.tous_les_projectiles.add(projectile_roche)
+
+    def lancer_projectile_air(self):
+        projectile_air = ProjectileAir(self.x + self.largeur, self.y + self.longueur//2,self)
+        self.tous_les_projectiles.add(projectile_air)
+
+
+# Creation des Objets
+
+# Création du sort de Feu
+class ProjectileFeu(pygame.sprite.Sprite):
+    def __init__(self,x,y,joueur):
+        super().__init__()
+        self.vitesse = 15
+        self.joueur = joueur
+        self.image = pygame.image.load("images/projectile_feu.png")
+        self.rect = self.image.get_rect()
+        self.rect.x = x
+        self.rect.y = y
+
+    def supprimer(self):
+        self.joueur.tous_les_projectiles.remove(self)
+
+    def move(self):
+        self.rect.x += self.vitesse
+
+        if self.rect.x > largeur_fenetre :
+            self.supprimer()
+
+# Création du sort de Roche
+class ProjectileRoche(pygame.sprite.Sprite):
+    def __init__(self,x,y,joueur):
+        super().__init__()
+        self.vitesse = 15
+        self.joueur = joueur
+        self.image = pygame.image.load("images/projectile_feu.png")
+        self.rect = self.image.get_rect()
+        self.rect.x = x
+        self.rect.y = y
+
+    def supprimer(self):
+        self.joueur.tous_les_projectiles.remove(self)
+
+    def move(self):
+        self.rect.y += self.vitesse
+
+        if self.rect.y > hauteur_fenetre :
+            self.supprimer()
+
+# Création du sort d'Air
+class ProjectileAir(pygame.sprite.Sprite):
+    def __init__(self,x,y,joueur):
+        super().__init__()
+        self.vitesse = 15
+        self.joueur = joueur
+        self.image = pygame.image.load("images/projectile_feu.png")
+        self.rect = self.image.get_rect()
+        self.rect.x = x
+        self.rect.y = y
+
+    def supprimer(self):
+        self.joueur.tous_les_projectiles.remove(self)
+
+    def move(self):
+        self.rect.y -= self.vitesse
+
+        if self.rect.y < hauteur_fenetre :
+            self.supprimer()
+
+
 
 
 
@@ -67,36 +177,85 @@ def charger_tileset(nom_fichier, largeur, longueur):
 
 
 
+
+# Objets :
+joueur = Joueur(320,180,100,100, "images/Personnage.png",5)
+objet_test = Objet(270,180,50,50,pygame.image.load("images/esprits_test.png"))
+
+
 jeu = True
 while jeu:
+
+    touches = pygame.key.get_pressed()
+
+    for evenement in pygame.event.get():
+        if evenement.type == pygame.QUIT:
+            jeu = False
+
+        # Sorts :
+        if evenement.type == pygame.KEYDOWN:
+            if evenement.key == pygame.K_e:
+                # Le sort air marche pas jsp pourquoi
+                if touches[pygame.K_UP] :
+                    joueur.lancer_projectile_air()
+                elif touches[pygame.K_DOWN] and saut == True :
+                    joueur.lancer_projectile_roche()
+                elif not touches[pygame.K_UP] and not touches[pygame.K_DOWN] :
+                    joueur.lancer_projectile_feu()
+
+    # Mouvement
+    if touches[pygame.K_LEFT]:
+        joueur.x -= joueur.vitesse
+    if touches[pygame.K_RIGHT]:
+        joueur.x += joueur.vitesse
+    #    if touches[pygame.K_UP]:
+    #        joueur.y -= joueur.vitesse
+    #    if touches[pygame.K_DOWN]:
+    #        joueur.y += joueur.vitesse
+
+
     # Couleur en RGB
     fenetre.fill((255,255,255))
 
     # Affichage de l'objet test
-    objet_test.draw()
+#    objet_test.draw()
+    # Affichage du joueur
+    joueur.draw()
 
-    # La fenêtre, x=0 et y=0 correspond au coin en haut à gauche
-    pygame.draw.rect(fenetre, (0,0,0), (x,y,largeur_personnage,longueur_personnage))
+    # Recuperer les projectiles
+    for projectile in joueur.tous_les_projectiles :
+        projectile.move()
 
-    # Mouvement
-    touches = pygame.key.get_pressed()
-    if touches[pygame.K_LEFT] :
-        x-=vitesse
-    if touches[pygame.K_RIGHT]:
-        x += vitesse
-    if touches[pygame.K_UP] :
-        y-=vitesse
-    if touches[pygame.K_DOWN] :
-        y+=vitesse
+    # Affichage des projectiles
+    joueur.tous_les_projectiles.draw(fenetre)
 
+
+    # Le Saut
+    if touches[pygame.K_SPACE]:
+        saut = True
+
+    if saut :
+        joueur.y -= velocite_saut
+        velocite_saut -= gravite
+        if velocite_saut < -hauteur_saut :
+            saut = False
+            velocite_saut = hauteur_saut
+        # Ajouter les graphismes du perso qui saute
+
+
+    # le perso ne peut pas sortir de l'écran
+    if joueur.x < 0 :
+        joueur.x = 0
+    if joueur.y < 0 :
+        joueur.y = 0
+    if joueur.x > largeur_fenetre - joueur.largeur:
+        joueur.x = largeur_fenetre - joueur.largeur
+    if joueur.y > hauteur_fenetre - joueur.longueur:
+        joueur.y = hauteur_fenetre - joueur.longueur
     # Définit le nombre d'images par secondes max, évite des bugs
     nb_fps_max.tick(60)
     # Mise à jour de l'écran
     pygame.display.update()
 
-
-    for evenement in pygame.event.get():
-        if evenement.type == pygame.QUIT:
-            jeu = False
 
 pygame.quit()
