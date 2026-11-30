@@ -7,13 +7,16 @@ hauteur_fenetre = 720
 fenetre = pygame.display.set_mode((largeur_fenetre, hauteur_fenetre))
 pygame.display.set_caption("Jeu NSI")
 
-
+# Constantes :
 x=540
 y=360
 largeur_personnage = 50
 longueur_personnage = 100
 velocite = 10
-cout_sorts = 20
+cout_sorts = 10
+dernier_degat_temps = 0
+delai_invincibilite = 1000
+degats_ennemi = 10
 
 # Programmation du saut
 saut = False
@@ -74,27 +77,35 @@ class Entite(Objet) :
 
 
 
+# Creation du joueur
 class Joueur(Entite) :
     def __init__(self, x, y, largeur, longueur, tileset, vitesse):
         super().__init__(x, y, largeur, longueur, tileset, vitesse)
 
         self.tous_les_projectiles = pygame.sprite.Group()
         self.mana = 100
+        self.vie = 100
+        self.bouclier = 0
 
     def lancer_projectile_feu(self):
         projectile_feu = ProjectileFeu(self.x + self.largeur, self.y + self.longueur//2,self)
         self.tous_les_projectiles.add(projectile_feu)
+        self.mana -= cout_sorts
 
     def lancer_projectile_roche(self):
         projectile_roche = ProjectileRoche(self.x + self.largeur, self.y + self.longueur//2,self)
         self.tous_les_projectiles.add(projectile_roche)
+        self.mana -= cout_sorts
 
     def lancer_projectile_air(self):
         projectile_air = ProjectileAir(self.x + self.largeur, self.y + self.longueur//2,self)
         self.tous_les_projectiles.add(projectile_air)
+        self.mana -= cout_sorts
 
-
-# Creation des Objets
+    def bouclier_eau(self):
+        self.bouclier = 20
+        print("Bouclier Activé")
+        self.mana -= cout_sorts
 
 # Création du sort de Feu
 class ProjectileFeu(pygame.sprite.Sprite):
@@ -153,7 +164,7 @@ class ProjectileAir(pygame.sprite.Sprite):
     def move(self):
         self.rect.y -= self.vitesse
 
-        if self.rect.y < hauteur_fenetre :
+        if self.rect.y < 0 :
             self.supprimer()
 
 
@@ -180,13 +191,15 @@ def charger_tileset(nom_fichier, largeur, longueur):
 
 # Objets :
 joueur = Joueur(320,180,100,100, "images/Personnage.png",5)
-objet_test = Objet(270,180,50,50,pygame.image.load("images/esprits_test.png"))
+objet_test = Objet(270,180,50,50,pygame.image.load("images/moustique.png"))
 
 
 jeu = True
 while jeu:
 
     touches = pygame.key.get_pressed()
+# Définit le nombre d'images par secondes max, évite des bugs
+    nb_fps_max.tick(60)
 
     for evenement in pygame.event.get():
         if evenement.type == pygame.QUIT:
@@ -194,12 +207,17 @@ while jeu:
 
         # Sorts :
         if evenement.type == pygame.KEYDOWN:
-            if evenement.key == pygame.K_e:
+            if evenement.key == pygame.K_e and joueur.mana >= 10 :
                 # Le sort air marche pas jsp pourquoi
                 if touches[pygame.K_UP] :
                     joueur.lancer_projectile_air()
-                elif touches[pygame.K_DOWN] and saut == True :
+
+                elif touches[pygame.K_DOWN] and not saut :
+                    joueur.bouclier_eau()
+
+                elif touches[pygame.K_DOWN] and saut :
                     joueur.lancer_projectile_roche()
+
                 elif not touches[pygame.K_UP] and not touches[pygame.K_DOWN] :
                     joueur.lancer_projectile_feu()
 
@@ -229,6 +247,18 @@ while jeu:
     # Affichage des projectiles
     joueur.tous_les_projectiles.draw(fenetre)
 
+    # Collision (à tester quand ennemis seront ajoutés)
+#    if joueur.rect.colliderect(rect_ennemi):
+#
+#        temps_actuel = pygame.time.get_ticks()
+#
+#        if temps_actuel - dernier_degat_temps >= delai_invincibilite:
+#            if joueur.bouclier <= 0 :
+#                joueur.vie = joueur.vie - degats_ennemi
+#
+#                dernier_degat_temps = temps_actuel
+#            else :
+#                joueur.bouclier = joueur.bouclier - degats_ennemi
 
     # Le Saut
     if touches[pygame.K_SPACE]:
@@ -252,8 +282,6 @@ while jeu:
         joueur.x = largeur_fenetre - joueur.largeur
     if joueur.y > hauteur_fenetre - joueur.longueur:
         joueur.y = hauteur_fenetre - joueur.longueur
-    # Définit le nombre d'images par secondes max, évite des bugs
-    nb_fps_max.tick(60)
     # Mise à jour de l'écran
     pygame.display.update()
 
